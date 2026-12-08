@@ -1,0 +1,722 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Quixotic — Conflict Intelligence</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+:root{
+  color-scheme:light;
+  --bg:#edf0ef;--surface:#fff;--surface-soft:#f7f9f8;--surface-hover:#f1f5f2;
+  --text:#18221e;--muted:#78837d;--muted-2:#a1aaa5;--line:#e2e8e4;--line-strong:#d3ddd7;
+  --accent:#16875f;--accent-soft:#e8f5ee;--accent-border:#c5e5d3;
+  --red:#d45e55;--red-soft:#fff0ed;--amber:#bd8533;--amber-soft:#fff5e7;
+  --blue:#4c85b8;--blue-soft:#edf5fc;--purple:#8565b7;--purple-soft:#f3effb;
+  --shadow:0 1px 3px rgba(25,45,35,.04);--header-height:62px;--radius:5px;
+  --map-sea:#e9eeeb;--map-border:#fff;--map-default:#dce8e1;--map-selected:#16875f;--map-related:#8cbda5;
+}
+[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#121816;--surface:#1a231f;--surface-soft:#202b25;--surface-hover:#27352e;
+  --text:#eaf1ec;--muted:#9ba9a0;--muted-2:#718078;--line:#303d35;--line-strong:#405046;
+  --accent:#55c493;--accent-soft:#203b2e;--accent-border:#365c47;
+  --red:#e27b70;--red-soft:#402723;--amber:#e1ae5d;--amber-soft:#3b3020;
+  --blue:#80b6e4;--blue-soft:#233545;--purple:#b49ada;--purple-soft:#342b43;
+  --shadow:0 1px 4px rgba(0,0,0,.16);
+  --map-sea:#18221e;--map-border:#526159;--map-default:#293b32;--map-selected:#55c493;--map-related:#557d67;
+}
+*{box-sizing:border-box}
+html,body{width:100%;height:100%;margin:0;overflow:hidden}
+body{background:var(--bg);color:var(--text);font:12px/1.45 "DM Sans",sans-serif;transition:background .2s,color .2s}
+button,input{font:inherit}button{cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+/* HEADER */
+.topbar{height:var(--header-height);display:grid;grid-template-columns:minmax(135px,auto) minmax(240px,430px) minmax(100px,1fr) auto;align-items:center;gap:16px;padding:0 18px;background:var(--surface);border-bottom:1px solid var(--line);position:relative;z-index:1000}
+.brand{display:flex;align-items:center;gap:9px;font:800 17px Manrope,sans-serif;letter-spacing:-.6px;white-space:nowrap}
+.brand-mark{width:23px;height:23px;background:var(--accent);display:grid;place-items:center;color:#fff;font:800 13px Manrope;border-radius:3px}
+.search-wrap{height:36px;position:relative;width:100%}
+.search-icon{position:absolute;top:50%;left:12px;transform:translateY(-50%);color:var(--muted);font-size:16px;pointer-events:none}
+.search-input{width:100%;height:100%;padding:0 35px;background:var(--surface-soft);border:1px solid var(--line);border-radius:5px;color:var(--text);outline:none;font-size:11px}
+.search-input:focus{border-color:var(--accent);background:var(--surface)}
+.search-input::placeholder{color:var(--muted-2)}
+.search-shortcut{position:absolute;right:10px;top:50%;transform:translateY(-50%);color:var(--muted-2);font-size:9px;border:1px solid var(--line);padding:2px 5px;border-radius:3px;pointer-events:none}
+.active-filters{display:flex;align-items:center;justify-content:flex-start;gap:5px;min-width:0;overflow:hidden}
+.active-filter{display:inline-flex;align-items:center;gap:6px;max-width:175px;padding:5px 7px;border:1px solid var(--accent-border);background:var(--accent-soft);color:var(--accent);border-radius:4px;font-size:9px;font-weight:700;white-space:nowrap}
+.active-filter span{overflow:hidden;text-overflow:ellipsis}
+.active-filter button{border:0;background:transparent;color:inherit;padding:0;font-size:12px;line-height:1}
+.header-actions{display:flex;justify-content:flex-end;align-items:center;gap:9px}
+.live-indicator{display:flex;align-items:center;gap:7px;color:var(--muted);font-size:10px;margin-right:7px;white-space:nowrap}
+.live-dot{width:7px;height:7px;background:#2ca876;border-radius:50%;box-shadow:0 0 0 3px var(--accent-soft)}
+.header-icon{width:34px;height:34px;display:grid;place-items:center;border:1px solid var(--line);border-radius:5px;background:var(--surface);color:var(--text);font-size:16px}
+.header-icon:hover{background:var(--surface-hover);border-color:var(--line-strong)}
+/* MAIN */
+.dashboard{height:calc(100dvh - var(--header-height));display:grid;grid-template-columns:minmax(260px,1fr) minmax(400px,2fr) minmax(260px,1fr);gap:0;padding:0;overflow:hidden}
+.column{min-width:0;min-height:0;background:var(--surface);display:flex;flex-direction:column;overflow:hidden}
+.left-column{border-right:1px solid var(--line)}.right-column{border-left:1px solid var(--line)}
+.column-section{flex:1 1 50%;min-height:0;display:flex;flex-direction:column;padding:13px 14px 11px;overflow:hidden}
+.column-section+.column-section{border-top:1px solid var(--line-strong)}
+.section-header{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:11px;flex-shrink:0}
+.section-title{font:700 13px Manrope,sans-serif;letter-spacing:-.3px}
+.section-subtitle{color:var(--muted);font-size:9px;margin-top:3px}
+.section-meta{font-size:8px;font-weight:700;color:var(--muted);letter-spacing:.7px;white-space:nowrap}
+.count-badge{color:var(--accent);background:var(--accent-soft);border:1px solid var(--accent-border);padding:4px 7px;border-radius:4px;font-size:8px;font-weight:700;white-space:nowrap}
+/* STORIES */
+.story-heading-tools{display:flex;align-items:center;gap:8px}
+.story-switch{display:inline-flex;gap:2px;padding:2px;background:var(--surface-soft);border:1px solid var(--line);border-radius:4px}
+.story-switch button{border:0;background:transparent;color:var(--muted);padding:5px 8px;border-radius:3px;font-size:8px;font-weight:700}
+.story-switch button.active{background:var(--accent);color:#fff}
+.story-list{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:1px 3px 5px 1px}
+.story-card{position:relative;flex-shrink:0;padding:10px 10px 9px;border:1px solid var(--line-strong);border-left:3px solid var(--story-accent,var(--line-strong));border-radius:5px;background:var(--surface-soft);cursor:pointer;transition:background .15s,border-color .15s,box-shadow .15s}
+.story-card:hover{background:var(--surface);border-color:var(--accent-border)}
+.story-card.selected{background:var(--surface-hover);border-color:var(--accent-border);border-left-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent-soft)}
+.story-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:7px}
+.story-source{color:var(--muted);font-size:8px;white-space:nowrap}
+.story-category{font-size:8px;font-weight:700;padding:4px 6px;border-radius:3px;white-space:nowrap}
+.cat-conflict{background:var(--red-soft);color:var(--red)}.cat-politics{background:var(--blue-soft);color:var(--blue)}.cat-economy{background:var(--amber-soft);color:var(--amber)}.cat-security{background:var(--purple-soft);color:var(--purple)}
+.story-title{font:700 10px/1.45 Manrope,sans-serif;margin:0 0 5px;color:var(--text)}
+.story-summary{color:var(--muted);font-size:9px;line-height:1.5;margin:0 0 8px}
+.story-tags{display:flex;flex-direction:column;gap:5px}
+.tag-row{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+.entity-pill{font-size:8px;padding:3px 6px;border-radius:3px;font-weight:600;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:1px solid transparent}
+.entity-person{color:var(--blue);background:var(--blue-soft);border-color:color-mix(in srgb,var(--blue) 18%,transparent)}
+.entity-org{color:var(--purple);background:var(--purple-soft);border-color:color-mix(in srgb,var(--purple) 18%,transparent)}
+.entity-event{color:var(--red);background:var(--red-soft);border-color:color-mix(in srgb,var(--red) 18%,transparent)}
+.entity-location{color:var(--accent);background:var(--accent-soft);border-color:var(--accent-border);cursor:pointer}
+.entity-location:hover{border-color:var(--accent);filter:brightness(.97)}
+/* ECONOMY */
+.economy-content{flex:1;min-height:0;overflow-y:auto}
+.country-heading{display:flex;align-items:center;gap:9px;padding:9px;background:var(--surface-soft);border:1px solid var(--line);border-radius:5px;margin-bottom:10px}
+.country-flag{width:30px;height:30px;display:grid;place-items:center;background:var(--surface);border:1px solid var(--line);border-radius:4px;font-size:17px}
+.country-name{font:700 11px Manrope}.country-code{color:var(--muted);font-size:8px;margin-top:2px}
+.stability-row{display:flex;align-items:center;gap:12px;padding:4px 0 11px}
+.gauge{width:90px;height:66px;flex-shrink:0;position:relative}.gauge svg{width:100%;height:100%}
+.gauge-value{position:absolute;left:0;right:0;bottom:0;text-align:center;font:800 19px Manrope}.gauge-value small{font-size:8px;color:var(--muted);font-weight:500}
+.stability-label{font:700 11px Manrope}.stability-desc{color:var(--muted);font-size:8px;line-height:1.5;margin-top:4px}
+.economy-grid{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:5px;overflow:hidden}
+.economy-stat{padding:9px;background:var(--surface);min-width:0}.economy-stat:nth-child(odd){border-right:1px solid var(--line)}.economy-stat:nth-child(n+3){border-top:1px solid var(--line)}
+.economy-stat label{color:var(--muted);font-size:8px;display:block}.economy-stat strong{display:block;font:700 13px Manrope;margin-top:4px}
+.economy-foot{color:var(--muted-2);font-size:7px;margin-top:8px}
+/* MAP */
+.map-column{position:relative;min-width:0;background:var(--map-sea)}
+#map{width:100%;height:100%;background:var(--map-sea)}
+.map-top-overlay{position:absolute;top:12px;left:12px;right:12px;z-index:500;display:flex;align-items:flex-start;justify-content:space-between;gap:10px;pointer-events:none}
+.map-heading{background:var(--surface);border:1px solid var(--line);padding:9px 11px;border-radius:5px;box-shadow:var(--shadow);pointer-events:auto}
+.map-heading strong{font:700 11px Manrope;display:block}.map-heading span{display:block;color:var(--muted);font-size:8px;margin-top:3px}
+.map-actions{display:flex;gap:5px;pointer-events:auto}.map-btn{height:31px;padding:0 9px;background:var(--surface);border:1px solid var(--line);border-radius:5px;color:var(--text);font-size:9px;box-shadow:var(--shadow)}.map-btn:hover{background:var(--surface-soft)}
+.map-stats{position:absolute;z-index:500;bottom:42px;left:12px;display:flex;gap:5px;pointer-events:none}
+.map-stat{background:var(--surface);border:1px solid var(--line);border-radius:5px;padding:7px 9px;min-width:80px;box-shadow:var(--shadow)}.map-stat label{display:block;font-size:7px;color:var(--muted)}.map-stat strong{display:block;font:700 13px Manrope;margin-top:3px}
+.map-legend{position:absolute;z-index:500;bottom:0;left:0;right:0;min-height:31px;display:flex;align-items:center;gap:12px;padding:0 12px;background:var(--surface);border-top:1px solid var(--line);color:var(--muted);font-size:8px}
+.legend-item{display:flex;align-items:center;gap:5px;white-space:nowrap}.legend-dot{width:7px;height:7px;border-radius:50%}
+.leaflet-container{font-family:"DM Sans",sans-serif;background:var(--map-sea)}
+.leaflet-popup-content-wrapper,.leaflet-popup-tip{background:var(--surface);color:var(--text);border-radius:5px}.leaflet-popup-content{font-size:10px;line-height:1.5}
+.leaflet-control-zoom a{background:var(--surface)!important;color:var(--text)!important;border-color:var(--line)!important}
+.leaflet-tooltip{background:var(--surface);color:var(--text);border:1px solid var(--line);box-shadow:var(--shadow);border-radius:4px;padding:4px 7px}.leaflet-tooltip:before{display:none}
+/* CONFLICTS — EACH ITEM HAS ITS OWN SPARKLINE */
+.conflict-list{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:7px;padding:1px 3px 5px 1px}
+.conflict-item{display:block;padding:8px 9px 6px;border:1px solid var(--line);border-left:3px solid var(--conflict-color);border-radius:5px;background:var(--surface);cursor:pointer;transition:background .15s,border-color .15s}
+.conflict-item:hover{background:var(--surface-soft);border-color:var(--line-strong);border-left-color:var(--conflict-color)}
+.conflict-item.active{background:var(--accent-soft);border-color:var(--accent-border);border-left-color:var(--conflict-color)}
+.conflict-top{display:flex;align-items:flex-start;justify-content:space-between;gap:9px}
+.conflict-left{display:flex;align-items:flex-start;gap:8px;min-width:0}
+.conflict-indicator{width:7px;height:7px;margin-top:3px;flex-shrink:0;border-radius:50%;background:var(--conflict-color)}
+.conflict-name{font-size:9px;font-weight:700;line-height:1.35}.conflict-region{font-size:7px;color:var(--muted);margin-top:2px}
+.conflict-count{font:700 11px Manrope;color:var(--text);white-space:nowrap}
+.conflict-change{display:block;margin-top:2px;text-align:right;font-size:7px;font-weight:700;color:var(--conflict-color)}
+.conflict-spark{height:37px;width:100%;margin-top:3px;display:block;overflow:visible}
+.conflict-foot{display:flex;align-items:center;justify-content:space-between;gap:6px;color:var(--muted-2);font-size:6px;letter-spacing:.3px}
+/* ENTITIES */
+.chart-area{height:145px;width:100%;position:relative}.chart-area.entity-chart{height:138px}
+.entity-tabs{display:flex;gap:5px;margin-bottom:8px}.entity-tab{padding:5px 8px;background:var(--surface-soft);border:1px solid var(--line);color:var(--muted);border-radius:4px;font-size:8px}
+.entity-tab.active{background:var(--accent-soft);color:var(--accent);border-color:var(--accent-border);font-weight:700}
+.chart-note{color:var(--muted);font-size:8px;margin-top:6px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.selection-banner{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;background:var(--accent-soft);border:1px solid var(--accent-border);border-radius:4px;color:var(--accent);font-size:8px;margin-bottom:7px}
+.clear-btn{background:transparent;border:0;color:var(--accent);font-size:8px;font-weight:700;padding:2px}
+.empty{padding:17px 10px;text-align:center;color:var(--muted);font-size:9px;background:var(--surface-soft);border:1px dashed var(--line-strong);border-radius:5px}
+::-webkit-scrollbar{width:5px;height:5px}::-webkit-scrollbar-thumb{background:var(--line-strong);border-radius:5px}::-webkit-scrollbar-track{background:transparent}
+/* RESPONSIVE */
+@media(max-width:1100px){html,body{overflow:auto;height:auto;min-height:100%}.dashboard{height:auto;min-height:calc(100dvh - var(--header-height));grid-template-columns:minmax(260px,1fr) minmax(350px,1.5fr);overflow:visible}.column{min-height:650px}.map-column{grid-column:2;grid-row:1;min-height:650px}.left-column{grid-column:1;grid-row:1}.right-column{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;min-height:380px;border-top:1px solid var(--line)}.right-column .column-section+.column-section{border-top:0;border-left:1px solid var(--line)}.topbar{grid-template-columns:auto minmax(220px,1fr) minmax(80px,auto) auto;gap:9px}.live-indicator{display:none}}
+@media(max-width:700px){.topbar{height:auto;min-height:100px;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:38px 34px 26px;padding:7px 9px;gap:5px}.brand{grid-column:1;grid-row:1;font-size:14px}.search-wrap{grid-column:1/-1;grid-row:2}.active-filters{grid-column:1;grid-row:3}.header-actions{grid-column:2;grid-row:1}.dashboard{display:flex;flex-direction:column}.column{min-height:0}.left-column,.right-column{display:flex;border:0}.column-section{min-height:330px}.map-column{order:-1;min-height:480px}.right-column .column-section+.column-section{border-left:0;border-top:1px solid var(--line)}.map-stats{bottom:39px}.map-stat{min-width:70px;padding:6px}.map-legend{gap:8px;flex-wrap:wrap;padding:5px 9px}.conflict-list{max-height:520px}}
+@media(max-width:430px){.map-heading{padding:7px 8px}.map-heading span{display:none}.map-stats{left:6px;gap:3px}.map-stat{min-width:62px;padding:5px}.map-stat strong{font-size:11px}.map-legend{font-size:7px}.section-title{font-size:12px}.column-section{padding:11px 10px}.story-source{font-size:7px}}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><span class="brand-mark">Q</span>Quixotic</div>
+  <div class="search-wrap">
+    <span class="search-icon" aria-hidden="true">⌕</span>
+    <input type="search" class="search-input" id="searchInput" placeholder="Search articles, events, countries, people..." autocomplete="off" aria-label="Search news and entities">
+    <span class="search-shortcut">Ctrl K</span>
+  </div>
+  <div class="active-filters" id="activeFilters" aria-live="polite"></div>
+  <div class="header-actions">
+    <div class="live-indicator"><span class="live-dot"></span>Live monitoring</div>
+    <button class="header-icon" id="themeToggle" title="Toggle theme" aria-label="Toggle theme">☾</button>
+  </div>
+</header>
+<main class="dashboard">
+  <!-- LEFT COLUMN: STORIES + ECONOMY -->
+  <aside class="column left-column">
+    <section class="column-section">
+      <div class="section-header">
+        <div>
+          <div class="section-title">Stories</div>
+          <div class="section-subtitle" id="storyCount">Latest monitored articles</div>
+        </div>
+        <div class="story-heading-tools">
+          <div class="story-switch" id="storySwitch" role="group" aria-label="Content type">
+            <button type="button" class="active" data-mode="news">News</button>
+            <button type="button" data-mode="tweets">Tweets</button>
+          </div>
+          <span class="count-badge" id="storyBadge">08 ARTICLES</span>
+        </div>
+      </div>
+      <div id="activeStoryFilter"></div>
+      <div class="story-list" id="stories"></div>
+    </section>
+    <section class="column-section">
+      <div class="section-header">
+        <div>
+          <div class="section-title">Country indicators</div>
+          <div class="section-subtitle">Economic and stability overview</div>
+        </div>
+        <span class="section-meta">WB DATA</span>
+      </div>
+      <div class="economy-content">
+        <div class="country-heading">
+          <div class="country-flag" id="countryFlag">🌐</div>
+          <div>
+            <div class="country-name" id="wbCountry">Select a country</div>
+            <div class="country-code" id="wbCode">No country selected</div>
+          </div>
+        </div>
+        <div class="stability-row">
+          <div class="gauge">
+            <svg viewBox="0 0 140 90" aria-hidden="true">
+              <path d="M12 78 A58 58 0 0 1 128 78" fill="none" stroke="var(--line)" stroke-width="12" stroke-linecap="round"/>
+              <path id="gaugeArc" d="M12 78 A58 58 0 0 1 128 78" fill="none" stroke="var(--accent)" stroke-width="12" stroke-linecap="round" stroke-dasharray="182" stroke-dashoffset="182"/>
+            </svg>
+            <div class="gauge-value"><span id="gaugeNumber">—</span><small>/100</small></div>
+          </div>
+          <div>
+            <div class="stability-label" id="stabilityLabel">No selection</div>
+            <div class="stability-desc" id="stabilityDesc">Select a country on the map or a location tag in a story to view its indicators.</div>
+          </div>
+        </div>
+        <div class="economy-grid">
+          <div class="economy-stat"><label>GDP growth</label><strong id="gdp">—</strong></div>
+          <div class="economy-stat"><label>Population</label><strong id="population">—</strong></div>
+          <div class="economy-stat"><label>Inflation</label><strong id="inflation">—</strong></div>
+          <div class="economy-stat"><label>Political stability</label><strong id="political">—</strong></div>
+        </div>
+        <div class="economy-foot">Illustrative values for UI preview · Replace with World Bank API indicators</div>
+      </div>
+    </section>
+  </aside>
+
+  <!-- CENTRE: MAP -->
+  <section class="map-column" aria-label="Global activity map">
+    <div id="map"></div>
+    <div class="map-top-overlay">
+      <div class="map-heading"><strong>Global activity map</strong><span id="mapSubtitle">Geographic intelligence overview</span></div>
+      <div class="map-actions"><button class="map-btn" id="resetMap" title="Clear filters and reset map">↺ Reset</button></div>
+    </div>
+    <div class="map-stats">
+      <div class="map-stat"><label>Stories shown</label><strong id="totalStories">08</strong></div>
+      <div class="map-stat"><label>Tracked conflicts</label><strong id="activeConflicts">06</strong></div>
+      <div class="map-stat"><label>Countries covered</label><strong id="countriesCovered">09</strong></div>
+    </div>
+    <div class="map-legend">
+      <span class="legend-item"><i class="legend-dot" style="background:#d7eee4"></i>Low</span>
+      <span class="legend-item"><i class="legend-dot" style="background:#83c9aa"></i>Moderate</span>
+      <span class="legend-item"><i class="legend-dot" style="background:#16875f"></i>High</span>
+      <span class="legend-item"><i class="legend-dot" style="background:#c66a5f"></i>Conflict area</span>
+    </div>
+  </section>
+
+  <!-- RIGHT COLUMN: CONFLICTS + ENTITIES -->
+  <aside class="column right-column">
+    <section class="column-section">
+      <div class="section-header">
+        <div>
+          <div class="section-title">Conflict monitor</div>
+          <div class="section-subtitle">Select a conflict to filter related news</div>
+        </div>
+        <span class="section-meta" id="conflictCount">06 TRACKED</span>
+      </div>
+      <div id="activeConflictFilter"></div>
+      <div class="conflict-list" id="conflictList"></div>
+    </section>
+    <section class="column-section">
+      <div class="section-header">
+        <div>
+          <div class="section-title">Entities · All conflicts</div>
+          <div class="section-subtitle" id="entitySubtitle">Intelligence breakdown</div>
+        </div>
+        <span class="section-meta">ANALYTICS</span>
+      </div>
+      <div class="entity-tabs">
+        <button class="entity-tab active" data-entity="all">All</button>
+        <button class="entity-tab" data-entity="orgs">Orgs</button>
+        <button class="entity-tab" data-entity="persons">Persons</button>
+        <button class="entity-tab" data-entity="articles">Articles</button>
+      </div>
+      <div class="chart-area entity-chart"><canvas id="entityChart"></canvas></div>
+      <div class="chart-note"><span id="entityNote">Counts represent linked records in tracked conflicts.</span></div>
+    </section>
+  </aside>
+</main>
+
+<script>
+'use strict';
+
+/* ---------------- DEMO NEWS DATA ---------------- */
+const stories=[
+  {id:1,category:'Conflict',source:'Reuters',date:'05 Dec 2026 · 14:20',title:'Ceasefire discussions continue as regional tensions remain elevated',content:'Diplomatic representatives met for another round of talks as monitoring groups reported continued security incidents near key areas. Officials called for restraint and renewed humanitarian access.',countries:['Ukraine','Russia'],persons:['Volodymyr Zelenskyy','Vladimir Putin'],orgs:['United Nations','OSCE'],conflict:'Ukraine–Russia War'},
+  {id:2,category:'Politics',source:'Associated Press',date:'05 Dec 2026 · 12:45',title:'Regional leaders call for renewed diplomatic engagement',content:'Leaders from across the region emphasized dialogue and multilateral coordination during a series of meetings focused on regional stability and civilian protection.',countries:['Pakistan','Afghanistan'],persons:['Shehbaz Sharif'],orgs:['United Nations','SAARC'],conflict:'Afghanistan–Pakistan Tensions'},
+  {id:3,category:'Economy',source:'World Bank Blogs',date:'04 Dec 2026 · 18:10',title:'Economic outlook highlights uneven recovery across emerging markets',content:'The latest assessment points to varying growth trajectories, with inflation, investment and fiscal resilience continuing to shape country-level outlooks.',countries:['Pakistan','Ukraine','Sudan'],persons:['Ajay Banga'],orgs:['World Bank','IMF'],conflict:'Sudan Conflict'},
+  {id:4,category:'Security',source:'Al Jazeera',date:'04 Dec 2026 · 16:30',title:'Humanitarian agencies warn of worsening access constraints',content:'Aid organizations say access challenges are limiting the delivery of essential supplies. International agencies are urging parties to facilitate safe passage for civilians and relief workers.',countries:['Sudan'],persons:['António Guterres'],orgs:['UN OCHA','World Food Programme'],conflict:'Sudan Conflict'},
+  {id:5,category:'Conflict',source:'BBC News',date:'04 Dec 2026 · 10:05',title:'Eastern border communities report renewed displacement',content:'Local authorities and aid groups are assessing the impact of fresh displacement, with temporary shelters and essential services under pressure.',countries:['Myanmar'],persons:['Tom Andrews'],orgs:['UNHCR','ASEAN'],conflict:'Myanmar Civil Conflict'},
+  {id:6,category:'Politics',source:'The Guardian',date:'03 Dec 2026 · 21:15',title:'International partners discuss security guarantees and monitoring',content:'Officials discussed monitoring arrangements, security commitments and the role of international partners in supporting a sustainable political settlement.',countries:['Israel','Palestine'],persons:['António Guterres'],orgs:['United Nations','EU'],conflict:'Israel–Palestine'},
+  {id:7,category:'Security',source:'France 24',date:'03 Dec 2026 · 09:40',title:'Aid groups expand emergency response in conflict-affected areas',content:'Relief organizations are coordinating additional support for displaced families and communities facing shortages of food, shelter and medical supplies.',countries:['DR Congo'],persons:['Catherine Russell'],orgs:['UNICEF','UNHCR'],conflict:'Eastern DR Congo'},
+  {id:8,category:'Economy',source:'Dawn',date:'02 Dec 2026 · 15:00',title:'Pakistan reviews regional trade and economic cooperation priorities',content:'Officials highlighted trade connectivity, investment and cross-border cooperation as priorities for the coming year.',countries:['Pakistan','Afghanistan'],persons:['Muhammad Aurangzeb'],orgs:['Ministry of Finance'],conflict:'Afghanistan–Pakistan Tensions'}
+];
+
+/* No synthetic tweets are created. The Tweets tab intentionally shows an empty state. */
+const tweets=[];
+
+const conflicts=[
+  {name:'Ukraine–Russia War',region:'Eastern Europe',countries:['Ukraine','Russia'],count:428,color:'#c66a5f',status:'Escalating',trend:[48,57,62,55,74,86],entities:{all:214,orgs:46,persons:72,articles:96}},
+  {name:'Israel–Palestine',region:'Middle East',countries:['Israel','Palestine'],count:362,color:'#c66a5f',status:'Escalating',trend:[70,65,78,68,81,76],entities:{all:186,orgs:38,persons:64,articles:84}},
+  {name:'Sudan Conflict',region:'East Africa',countries:['Sudan'],count:196,color:'#c66a5f',status:'Escalating',trend:[22,34,39,45,42,54],entities:{all:108,orgs:29,persons:31,articles:48}},
+  {name:'Myanmar Civil Conflict',region:'Southeast Asia',countries:['Myanmar'],count:142,color:'#bd8533',status:'Elevated',trend:[18,21,24,30,28,35],entities:{all:82,orgs:21,persons:26,articles:35}},
+  {name:'Eastern DR Congo',region:'Central Africa',countries:['DR Congo'],count:104,color:'#bd8533',status:'Elevated',trend:[12,15,18,21,19,26],entities:{all:64,orgs:18,persons:19,articles:27}},
+  {name:'Afghanistan–Pakistan Tensions',region:'South Asia',countries:['Pakistan','Afghanistan'],count:52,color:'#bd8533',status:'Elevated',trend:[7,9,8,13,11,16],entities:{all:38,orgs:12,persons:10,articles:16}}
+];
+
+const countryData={
+  Ukraine:{flag:'🇺🇦',code:'UKR',score:64,gdp:'2.9%',population:'37.9M',inflation:'6.5%',political:'-0.85',stories:428},
+  Russia:{flag:'🇷🇺',code:'RUS',score:72,gdp:'3.6%',population:'144.0M',inflation:'8.4%',political:'-0.78',stories:310},
+  Israel:{flag:'🇮🇱',code:'ISR',score:57,gdp:'1.8%',population:'9.8M',inflation:'3.2%',political:'0.15',stories:244},
+  Palestine:{flag:'🇵🇸',code:'PSE',score:81,gdp:'-5.0%',population:'5.5M',inflation:'4.1%',political:'-1.10',stories:118},
+  Sudan:{flag:'🇸🇩',code:'SDN',score:88,gdp:'-2.4%',population:'50.4M',inflation:'55.0%',political:'-2.30',stories:196},
+  Myanmar:{flag:'🇲🇲',code:'MMR',score:83,gdp:'1.0%',population:'54.9M',inflation:'18.0%',political:'-1.70',stories:142},
+  'DR Congo':{flag:'🇨🇩',code:'COD',score:76,gdp:'5.7%',population:'109.3M',inflation:'17.0%',political:'-1.25',stories:104},
+  Pakistan:{flag:'🇵🇰',code:'PAK',score:59,gdp:'2.7%',population:'251.3M',inflation:'9.5%',political:'-0.75',stories:84},
+  Afghanistan:{flag:'🇦🇫',code:'AFG',score:86,gdp:'2.5%',population:'42.2M',inflation:'5.1%',political:'-2.10',stories:52}
+};
+
+const countryAliases={
+  'Democratic Republic of the Congo':'DR Congo',
+  'Congo, The Democratic Republic of the':'DR Congo',
+  'Congo, Democratic Republic of the':'DR Congo',
+  'Dem. Rep. Congo':'DR Congo',
+  'Republic of the Congo':'Republic of the Congo',
+  'Russian Federation':'Russia',
+  'State of Palestine':'Palestine',
+  'West Bank':'Palestine',
+  'Burma':'Myanmar',
+  'United States of America':'United States',
+  'Türkiye':'Turkey'
+};
+
+const COORDS={
+  Ukraine:[48.4,31.2],Russia:[58,60],Israel:[31.5,34.9],Palestine:[31.9,35.3],
+  Sudan:[15.5,30],Ethiopia:[9,40],Myanmar:[21,96],China:[35,104],India:[22,79],
+  Mali:[17,-3],Afghanistan:[33,66],Pakistan:[30,69],'DR Congo':[-3,23],Yemen:[15.5,48],
+  'United States':[39,-98]
+};
+
+const activity={'Ukraine':428,'Russia':310,'Israel':244,'Palestine':118,'Sudan':196,'Myanmar':142,'DR Congo':104,'Pakistan':84,'Afghanistan':52};
+
+/* ---------------- APPLICATION STATE ---------------- */
+let selectedCountry=null;
+let selectedConflict=null;
+let mode='news';
+let entityMode='all';
+let searchQuery='';
+let selectedStory=null;
+let entityChart=null;
+let map=null;
+let tileLayer=null;
+let geoLayer=null;
+
+const $=id=>document.getElementById(id);
+const esc=value=>String(value).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+const canonicalCountry=name=>countryAliases[name]||name;
+
+function categoryClass(value){
+  return {Conflict:'cat-conflict',Politics:'cat-politics',Economy:'cat-economy',Security:'cat-security'}[value]||'cat-politics';
+}
+
+function activeDataset(){return mode==='news'?stories:tweets;}
+
+function visibleItems(){
+  const q=searchQuery.trim().toLowerCase();
+  return activeDataset().filter(item=>{
+    if(selectedConflict&&item.conflict!==selectedConflict)return false;
+    if(selectedCountry&&!item.countries.map(canonicalCountry).includes(selectedCountry))return false;
+    if(!q)return true;
+    const text=[item.title,item.content,item.source,item.category,item.conflict,...item.countries,...item.persons,...item.orgs].join(' ').toLowerCase();
+    return text.includes(q);
+  });
+}
+
+/* ---------------- HEADER FILTER CHIPS ---------------- */
+function renderActiveFilters(){
+  const chips=[];
+  if(selectedCountry)chips.push(`<div class="active-filter"><span>Country · ${esc(selectedCountry)}</span><button type="button" data-clear-filter="country" aria-label="Remove country filter">×</button></div>`);
+  if(selectedConflict)chips.push(`<div class="active-filter"><span>Conflict · ${esc(selectedConflict)}</span><button type="button" data-clear-filter="conflict" aria-label="Remove conflict filter">×</button></div>`);
+  $('activeFilters').innerHTML=chips.join('');
+  $('activeFilters').querySelectorAll('[data-clear-filter]').forEach(button=>button.addEventListener('click',()=>{
+    if(button.dataset.clearFilter==='country')selectedCountry=null;
+    if(button.dataset.clearFilter==='conflict')selectedConflict=null;
+    renderAll(true);
+  }));
+}
+
+/* ---------------- STORIES ---------------- */
+function entityPills(values,type){
+  if(!values||!values.length)return '';
+  return values.map(value=>{
+    if(type==='location')return `<button type="button" class="entity-pill entity-location" data-country="${esc(canonicalCountry(value))}" title="Filter by ${esc(value)}">${esc(value)}</button>`;
+    return `<span class="entity-pill entity-${type}" title="${esc(value)}">${esc(value)}</span>`;
+  }).join('');
+}
+
+function renderStories(){
+  const items=visibleItems();
+  $('storyCount').textContent=mode==='news'?`${items.length} articles · ${selectedCountry||'Global coverage'}`:'Social signals';
+  $('storyBadge').textContent=mode==='news'?`${String(items.length).padStart(2,'0')} ARTICLES`:'NO POSTS';
+  document.querySelectorAll('[data-mode]').forEach(button=>button.classList.toggle('active',button.dataset.mode===mode));
+
+  $('activeStoryFilter').innerHTML=(selectedCountry||selectedConflict)?`<div class="selection-banner"><span>${selectedCountry?`Country: ${esc(selectedCountry)}`:''}${selectedCountry&&selectedConflict?' · ':''}${selectedConflict?`Conflict: ${esc(selectedConflict)}`:''}</span><button class="clear-btn" id="clearStoryFilters" type="button">Clear filters ×</button></div>`:'';
+  const clear=$('clearStoryFilters');
+  if(clear)clear.addEventListener('click',()=>{selectedCountry=null;selectedConflict=null;renderAll(true);});
+
+  if(mode==='tweets'){
+    $('stories').innerHTML='<div class="empty">No tweets available yet.</div>';
+    return;
+  }
+  if(!items.length){$('stories').innerHTML='<div class="empty">No articles match the current filters or search.</div>';return;}
+
+  $('stories').innerHTML=items.map(item=>{
+    const conflict=conflicts.find(c=>c.name===item.conflict);
+    return `<article class="story-card ${selectedStory===item.id?'selected':''}" style="--story-accent:${conflict?.color||'var(--line-strong)'}" data-story="${item.id}">
+      <div class="story-top"><span class="story-category ${categoryClass(item.category)}">${esc(item.category)}</span><span class="story-source">${esc(item.source)} · ${esc(item.date)}</span></div>
+      <h3 class="story-title">${esc(item.title)}</h3>
+      <p class="story-summary">${esc(item.content)}</p>
+      <div class="story-tags">
+        <div class="tag-row">${entityPills([item.conflict],'event')}</div>
+        <div class="tag-row">${entityPills(item.orgs,'org')}</div>
+        <div class="tag-row">${entityPills(item.persons,'person')}</div>
+        <div class="tag-row">${entityPills(item.countries,'location')}</div>
+      </div>
+    </article>`;
+  }).join('');
+
+  $('stories').querySelectorAll('[data-story]').forEach(card=>card.addEventListener('click',event=>{
+    if(event.target.closest('[data-country]'))return;
+    selectedStory=Number(card.dataset.story);
+    renderStories();
+  }));
+  $('stories').querySelectorAll('[data-country]').forEach(button=>button.addEventListener('click',event=>{
+    event.stopPropagation();selectCountry(button.dataset.country,true);
+  }));
+}
+
+/* ---------------- COUNTRY INDICATORS ---------------- */
+function updateCountryDisplay(name){
+  if(!name){
+    $('countryFlag').textContent='🌐';$('wbCountry').textContent='Select a country';$('wbCode').textContent='No country selected';
+    $('gaugeNumber').textContent='—';$('gaugeArc').style.strokeDashoffset=182;$('gaugeArc').style.stroke='var(--accent)';
+    $('gdp').textContent='—';$('population').textContent='—';$('inflation').textContent='—';$('political').textContent='—';
+    $('stabilityLabel').textContent='No selection';$('stabilityDesc').textContent='Select a country on the map or a location tag in a story to view its indicators.';
+    return;
+  }
+  const data=countryData[name];
+  $('countryFlag').textContent=data?.flag||'🌐';$('wbCountry').textContent=name;$('wbCode').textContent=(data?.code||'—')+' · Selected country';
+  if(!data){
+    $('gaugeNumber').textContent='—';$('gaugeArc').style.strokeDashoffset=182;$('gaugeArc').style.stroke='var(--accent)';
+    $('gdp').textContent='—';$('population').textContent='—';$('inflation').textContent='—';$('political').textContent='—';
+    $('stabilityLabel').textContent='No indicator data';$('stabilityDesc').textContent='Country selected. World Bank indicator values are not included in this preview dataset.';
+    return;
+  }
+  $('gaugeNumber').textContent=data.score;$('gaugeArc').style.strokeDashoffset=182*(1-data.score/100);
+  $('gaugeArc').style.stroke=data.score>=75?'var(--red)':data.score>=55?'var(--amber)':'var(--accent)';
+  $('stabilityLabel').textContent=data.score>=75?'High instability':data.score>=55?'Elevated risk':'Relatively stable';
+  $('stabilityDesc').textContent='Illustrative composite indicator based on governance, stability and development signals.';
+  $('gdp').textContent=data.gdp;$('population').textContent=data.population;$('inflation').textContent=data.inflation;$('political').textContent=data.political;
+}
+
+/* ---------------- CONFLICT SPARKLINES ---------------- */
+function sparkline(conflict){
+  const values=conflict.trend,w=300,h=43,padX=3,padY=5;
+  const min=Math.min(...values),max=Math.max(...values),range=Math.max(1,max-min);
+  const points=values.map((value,index)=>({
+    x:padX+index*(w-padX*2)/(values.length-1),
+    y:padY+(max-value)/range*(h-padY*2-5),
+    value
+  }));
+  const path=points.map((point,index)=>`${index?'L':'M'}${point.x.toFixed(1)} ${point.y.toFixed(1)}`).join(' ');
+  const last=points[points.length-1],first=points[0];
+  const area=path+` L ${last.x.toFixed(1)} ${h-2} L ${first.x.toFixed(1)} ${h-2} Z`;
+  const gradientId=`spark-${conflict.name.replace(/[^a-z0-9]/gi,'')}`;
+  return `<svg class="conflict-spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" role="img" aria-label="${esc(conflict.name)} activity trend">
+    <defs><linearGradient id="${gradientId}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${conflict.color}" stop-opacity=".22"/><stop offset="100%" stop-color="${conflict.color}" stop-opacity=".015"/></linearGradient></defs>
+    <line x1="0" y1="13" x2="${w}" y2="13" stroke="var(--line)" stroke-dasharray="2 4"/>
+    <line x1="0" y1="28" x2="${w}" y2="28" stroke="var(--line)" stroke-dasharray="2 4"/>
+    <path d="${area}" fill="url(#${gradientId})"/>
+    <path d="${path}" fill="none" stroke="${conflict.color}" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="${last.x}" cy="${last.y}" r="4.5" fill="${conflict.color}" opacity=".18"/>
+    <circle cx="${last.x}" cy="${last.y}" r="2.3" fill="${conflict.color}" stroke="var(--surface)" stroke-width="1"/>
+    <text x="${Math.min(w-5,last.x-4)}" y="${Math.max(8,last.y-6)}" text-anchor="end" font-size="7" fill="var(--muted)">${last.value}</text>
+  </svg>`;
+}
+
+function renderConflicts(){
+  const relevant=selectedCountry?conflicts.filter(conflict=>conflict.countries.includes(selectedCountry)):conflicts;
+  $('conflictCount').textContent=`${String(relevant.length).padStart(2,'0')} TRACKED`;
+  $('activeConflictFilter').innerHTML=selectedCountry?`<div class="selection-banner"><span>Country focus: ${esc(selectedCountry)}</span><button class="clear-btn" id="clearCountry" type="button">Clear ×</button></div>`:'';
+  const clear=$('clearCountry');
+  if(clear)clear.addEventListener('click',()=>{selectedCountry=null;updateCountryDisplay(null);renderAll(true);});
+  $('conflictList').innerHTML=relevant.length?relevant.map(conflict=>{
+    const delta=conflict.trend.at(-1)-conflict.trend[0];
+    return `<article class="conflict-item ${selectedConflict===conflict.name?'active':''}" style="--conflict-color:${conflict.color}" data-conflict="${esc(conflict.name)}" tabindex="0" role="button" aria-pressed="${selectedConflict===conflict.name}">
+      <div class="conflict-top">
+        <div class="conflict-left"><i class="conflict-indicator"></i><div style="min-width:0"><div class="conflict-name">${esc(conflict.name)}</div><div class="conflict-region">${esc(conflict.region)} · ${esc(conflict.status)}</div></div></div>
+        <div><div class="conflict-count">${conflict.count.toLocaleString()}</div><div class="conflict-change">${delta>0?'▲':'▼'} ${Math.abs(delta)} · 6m</div></div>
+      </div>
+      ${sparkline(conflict)}
+      <div class="conflict-foot"><span>${conflict.countries.map(esc).join(' · ')}</span><span>JUL — DEC</span></div>
+    </article>`;
+  }).join(''):'<div class="empty">No tracked conflicts linked to this country.</div>';
+  $('conflictList').querySelectorAll('[data-conflict]').forEach(card=>{
+    const activate=()=>selectConflict(card.dataset.conflict);
+    card.addEventListener('click',activate);
+    card.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();activate();}});
+  });
+}
+
+function selectConflict(name){
+  selectedConflict=selectedConflict===name?null:name;
+  if(selectedConflict&&selectedCountry&&!conflicts.find(c=>c.name===selectedConflict).countries.includes(selectedCountry))selectedCountry=null;
+  updateCountryDisplay(selectedCountry);
+  renderAll(true);
+}
+
+/* ---------------- ENTITY CHART ---------------- */
+function chartColors(){
+  const css=getComputedStyle(document.documentElement);
+  return {
+    text:css.getPropertyValue('--muted').trim(),grid:css.getPropertyValue('--line').trim(),
+    surface:css.getPropertyValue('--surface').trim(),accent:css.getPropertyValue('--accent').trim(),
+    blue:css.getPropertyValue('--blue').trim(),purple:css.getPropertyValue('--purple').trim()
+  };
+}
+
+function updateEntityChart(){
+  if(typeof Chart==='undefined'){
+    $('entityNote').textContent='Chart library unavailable. Check your internet connection.';
+    return;
+  }
+  const colors=chartColors();
+  const selected=selectedConflict?conflicts.find(c=>c.name===selectedConflict):selectedCountry?conflicts.find(c=>c.countries.includes(selectedCountry)):null;
+  const counts=selected?selected.entities:{all:692,orgs:164,persons:222,articles:306};
+  const labels=entityMode==='all'?['Organizations','Persons','Articles']:entityMode==='orgs'?['Organizations']:entityMode==='persons'?['Persons']:['Articles'];
+  const values=entityMode==='all'?[counts.orgs,counts.persons,counts.articles]:[counts[entityMode]];
+  const palette=[colors.accent,colors.blue,colors.purple];
+  const barColors=entityMode==='all'?palette:[entityMode==='orgs'?colors.accent:entityMode==='persons'?colors.blue:colors.purple];
+  if(entityChart)entityChart.destroy();
+  entityChart=new Chart($('entityChart'),{
+    type:'bar',
+    data:{labels,datasets:[{data:values,backgroundColor:barColors,borderRadius:3,borderSkipped:false,barThickness:entityMode==='all'?30:48}]},
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false},tooltip:{backgroundColor:colors.surface,titleColor:getComputedStyle(document.documentElement).getPropertyValue('--text').trim(),bodyColor:colors.text,borderColor:colors.grid,borderWidth:1,padding:9}},
+      scales:{
+        x:{border:{display:false},grid:{display:false},ticks:{color:colors.text,font:{size:9}}},
+        y:{beginAtZero:true,border:{display:false},grid:{color:colors.grid,drawTicks:false},ticks:{color:colors.text,font:{size:9},padding:6,maxTicksLimit:4}}
+      }
+    }
+  });
+  $('entitySubtitle').textContent=selected?selected.name:'Intelligence breakdown · All conflicts';
+  $('entityNote').textContent=`Total linked records: ${counts.all.toLocaleString()} · ${selected?'Selected conflict':'All monitored conflicts'}`;
+}
+
+/* ---------------- MAP / GEOJSON ---------------- */
+const lightTiles='https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png';
+const darkTiles='https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png';
+
+function featureCountryName(feature){
+  const p=feature?.properties||{};
+  const raw=p.ADMIN||p.admin||p.name||p.NAME||p.NAME_EN||p.name_en||p.SOVEREIGNT||p.geounit||p.brk_name||'';
+  return raw?canonicalCountry(String(raw).trim()):null;
+}
+
+function mapCss(name){return getComputedStyle(document.documentElement).getPropertyValue(name).trim();}
+
+function baseActivityColor(name){
+  const value=activity[name]||0;
+  if(value>250)return document.documentElement.dataset.theme==='dark'?'#557f6c':'#16875f';
+  if(value>130)return document.documentElement.dataset.theme==='dark'?'#426b59':'#83c9aa';
+  if(value>50)return document.documentElement.dataset.theme==='dark'?'#344d40':'#b9dfce';
+  return mapCss('--map-default');
+}
+
+function polygonStyle(feature){
+  const name=featureCountryName(feature);
+  const selected=!!name&&name===selectedCountry;
+  const conflict=selectedConflict?conflicts.find(c=>c.name===selectedConflict):null;
+  const related=conflict?conflict.countries.includes(name):selectedCountry?conflicts.some(c=>c.countries.includes(selectedCountry)&&c.countries.includes(name)):false;
+  const dim=!!(selectedCountry&&!selected&&!related)&&!!name||!!(conflict&&!related&&name);
+  const fill=selected?mapCss('--map-selected'):related?mapCss('--map-related'):baseActivityColor(name||'');
+  return {
+    color:selected?mapCss('--map-selected'):mapCss('--map-border'),
+    weight:selected?2.5:related?1.25:.65,
+    opacity:selected?1:.85,
+    fillColor:fill,
+    fillOpacity: selected ? .82 : dim ? .12 : related ? .43 : (activity[name]||0) > 130 ? .66 : .5,
+    className:'country-shape'+(selected?' is-selected':dim?' is-dim':related?' is-related':'')
+  };
+}
+
+function refreshCountryStyles(){if(geoLayer)geoLayer.setStyle(polygonStyle);}
+
+function initializeMap(){
+  map=L.map('map',{zoomControl:true,scrollWheelZoom:true,worldCopyJump:true,minZoom:2}).setView([22,12],2);
+  tileLayer=L.tileLayer(lightTiles,{attribution:'&copy; OpenStreetMap &copy; CARTO',subdomains:'abcd',maxZoom:19}).addTo(map);
+  fetch('https://raw.githubusercontent.com/datasets/geo-countries/master/data/countries.geojson')
+    .then(response=>{if(!response.ok)throw new Error(`GeoJSON request failed (${response.status})`);return response.json();})
+    .then(data=>{
+      geoLayer=L.geoJSON(data,{
+        style:polygonStyle,
+        onEachFeature:(feature,layer)=>{
+          const name=featureCountryName(feature);
+          if(!name)return;
+          layer.bindTooltip(name,{sticky:true,direction:'auto'});
+          layer.on('mouseover',()=>{
+            if(name!==selectedCountry)layer.setStyle({weight:1.8,color:mapCss('--accent'),fillOpacity:.78});
+          });
+          layer.on('mouseout',()=>geoLayer.resetStyle(layer));
+          layer.on('click',()=>selectCountry(name,true));
+        }
+      }).addTo(map);
+      refreshCountryStyles();
+      if(selectedCountry)zoomToSelection();
+    })
+    .catch(error=>{
+      console.error('Country GeoJSON could not be loaded:',error);
+      const notice=document.createElement('div');
+      notice.className='empty';notice.style.cssText='position:absolute;z-index:600;top:64px;left:12px;max-width:240px';
+      notice.textContent='Country boundaries are unavailable. Check the connection to load the map data.';
+      document.querySelector('.map-column').appendChild(notice);
+    });
+}
+
+function selectCountry(name,zoom=false){
+  selectedCountry=canonicalCountry(name);
+  if(selectedConflict&&!conflicts.find(c=>c.name===selectedConflict).countries.includes(selectedCountry))selectedConflict=null;
+  updateCountryDisplay(selectedCountry);
+  renderAll(zoom);
+}
+
+function zoomToSelection(){
+  if(!map)return;
+  if(selectedCountry&&geoLayer){
+    let bounds=null;
+    geoLayer.eachLayer(layer=>{if(featureCountryName(layer.feature)===selectedCountry)bounds=layer.getBounds();});
+    if(bounds&&bounds.isValid()){map.fitBounds(bounds,{padding:[35,35],maxZoom:5});return;}
+  }
+  if(selectedConflict){
+    const conflict=conflicts.find(c=>c.name===selectedConflict);
+    const coords=conflict.countries.map(name=>COORDS[name]).filter(Boolean);
+    if(coords.length>1){map.fitBounds(L.latLngBounds(coords),{padding:[40,40],maxZoom:4});return;}
+    if(coords.length===1){map.flyTo(coords[0],4,{duration:.7});return;}
+  }
+  map.flyTo([22,12],2,{duration:.7});
+}
+
+function renderMapStats(){
+  $('totalStories').textContent=visibleItems().length.toLocaleString();
+  $('activeConflicts').textContent=String(selectedCountry?conflicts.filter(c=>c.countries.includes(selectedCountry)).length:conflicts.length).padStart(2,'0');
+  $('countriesCovered').textContent=String(new Set(stories.flatMap(s=>s.countries.map(canonicalCountry))).size).padStart(2,'0');
+  $('mapSubtitle').textContent=selectedConflict?selectedConflict:selectedCountry?`${selectedCountry} · Geographic focus`:'Geographic intelligence overview';
+  refreshCountryStyles();
+}
+
+/* ---------------- STATE RENDER ---------------- */
+function renderAll(zoom=false){
+  renderActiveFilters();
+  renderStories();
+  renderConflicts();
+  updateCountryDisplay(selectedCountry);
+  renderMapStats();
+  updateEntityChart();
+  if(zoom)zoomToSelection();
+}
+
+/* ---------------- EVENT HANDLERS ---------------- */
+document.querySelectorAll('[data-mode]').forEach(button=>button.addEventListener('click',()=>{
+  mode=button.dataset.mode;
+  selectedStory=null;
+  renderStories();
+  renderMapStats();
+}));
+
+document.querySelectorAll('[data-entity]').forEach(button=>button.addEventListener('click',()=>{
+  entityMode=button.dataset.entity;
+  document.querySelectorAll('[data-entity]').forEach(item=>item.classList.toggle('active',item===button));
+  updateEntityChart();
+}));
+
+$('searchInput').addEventListener('input',event=>{
+  searchQuery=event.target.value.trim();
+  renderStories();
+  renderMapStats();
+});
+
+document.addEventListener('keydown',event=>{
+  if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='k'){
+    event.preventDefault();$('searchInput').focus();
+  }
+  if(event.key==='Escape'&&document.activeElement===$('searchInput')){
+    $('searchInput').value='';searchQuery='';renderStories();renderMapStats();
+  }
+});
+
+$('themeToggle').addEventListener('click',()=>{
+  const dark=document.documentElement.dataset.theme!=='dark';
+  document.documentElement.dataset.theme=dark?'dark':'light';
+  $('themeToggle').textContent=dark?'☀':'☾';
+  $('themeToggle').setAttribute('aria-label',dark?'Switch to light theme':'Switch to dark theme');
+  if(tileLayer)tileLayer.setUrl(dark?darkTiles:lightTiles);
+  refreshCountryStyles();
+  updateEntityChart();
+  if(map)setTimeout(()=>map.invalidateSize(),100);
+});
+
+$('resetMap').addEventListener('click',()=>{
+  selectedCountry=null;selectedConflict=null;selectedStory=null;searchQuery='';mode='news';entityMode='all';
+  $('searchInput').value='';
+  document.querySelectorAll('[data-mode]').forEach(button=>button.classList.toggle('active',button.dataset.mode==='news'));
+  document.querySelectorAll('[data-entity]').forEach(button=>button.classList.toggle('active',button.dataset.entity==='all'));
+  renderAll(false);
+  if(map)map.flyTo([22,12],2,{duration:.7});
+});
+
+window.addEventListener('resize',()=>{if(map)map.invalidateSize();});
+
+/* ---------------- INITIALIZE ---------------- */
+updateCountryDisplay(null);
+renderAll(false);
+initializeMap();
+setTimeout(()=>{if(map)map.invalidateSize();},180);
+</script>
+</body>
+</html>
